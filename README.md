@@ -133,6 +133,11 @@ npm run build:desktop
 - **Linux x64**. Launch `dist/AgentWhisker-linux-x64/AgentWhisker` in an X11 session with a compositor. A tray icon requires desktop tray support. Native Wayland and Linux ARM are outside this preview.
 - **macOS Apple Silicon**. Run `dist/AgentWhisker-darwin-arm64/AgentWhisker.app` on the Mac that built it. Preview archives are ad hoc signed. A public build with standard Gatekeeper approval requires Developer ID signing and notarization. Intel Macs are outside this preview.
 
+On a configured signing Mac, set `AGENTWHISKER_MAC_SIGN_IDENTITY` to the
+Developer ID Application identity and `AGENTWHISKER_MAC_NOTARY_PROFILE` to
+the existing notarytool keychain profile. Run `npm run build:desktop` to sign,
+notarize, and verify the app with Gatekeeper.
+
 The [desktop previews workflow](../../actions/workflows/desktop-previews.yml) builds and checks each archive on its target OS. The JSON status file provides a way to test all four states without a connected agent.
 
 ## Agent Console
