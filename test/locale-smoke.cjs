@@ -34,7 +34,8 @@ async function main() {
       globalThis.awTrayLabels = [];
       const makeMenu = Menu.buildFromTemplate.bind(Menu);
       Menu.buildFromTemplate = template => {
-        if (template.length === 4) globalThis.awTrayLabels = template.filter(item => item.label).map(item => item.label);
+        const trayLength = process.platform === "linux" ? 5 : 4;
+        if (template.length === trayLength) globalThis.awTrayLabels = template.filter(item => item.label).map(item => item.label);
         return makeMenu(template);
       };
       dialog.showOpenDialog = async (_window, options) => {
@@ -76,7 +77,8 @@ async function main() {
       assert.equal(await page.locator("#taskCount").textContent(), taskCount(1));
       assert.equal(await page.locator(".session-title").first().textContent(), task.title);
       assert.deepEqual(
-        await app.evaluate(() => globalThis.awTrayLabels), [t("showApp"), t("allSettings"), t("quitApp")]);
+        await app.evaluate(() => globalThis.awTrayLabels),
+        [t("showApp"), t("allSettings"), ...(process.platform === "linux" ? [t("hideApp")] : []), t("quitApp")]);
       await page.evaluate(() => window.codexPets.importPet());
       const picker = await app.evaluate(() => globalThis.awPicker);
       assert.equal(picker.title, t("installCharacter"));
