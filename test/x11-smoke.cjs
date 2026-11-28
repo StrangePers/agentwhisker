@@ -16,7 +16,7 @@ async function check(size) {
     const env = {...process.env, AGENTWHISKER_LIBRARY:path.join(profile, "library")};
     delete env.AGENT_CONSOLE_PET_PYTHON;
     delete env.ELECTRON_RUN_AS_NODE;
-    const app = await _electron.launch({executablePath, env, args:[`--user-data-dir=${profile}`, `--pet-size=${size}`]});
+    const app = await _electron.launch({executablePath, env, args:[`--user-data-dir=${profile}`, `--pet-size=${size}`, "--provider=desktop"]});
     try {
         const page = await app.firstWindow();
         await page.waitForFunction(() => typeof shape !== "undefined" && shape && limitsLayout && selectedPetId === "kitsu");
