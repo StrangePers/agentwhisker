@@ -4,6 +4,10 @@ The exporters write local session state and timestamps under
 `~/.agentwhisker/status/`. Session IDs are hashed. Select the matching sources
 in **All settings → Agents** in AgentWhisker.
 
+The exporters are in `resources/app/src/integrations` on Windows,
+`resources/integrations` on Linux, and `AgentWhisker.app/Contents/Resources/integrations`
+on macOS.
+
 ## Kilo Code
 
 Add the packaged module to the `plugin` array in your existing Kilo configuration.

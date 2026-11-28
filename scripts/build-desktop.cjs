@@ -49,6 +49,7 @@ async function main() {
             dir:input, name:pkg.productName, platform, arch, out:output, overwrite:true,
             electronVersion:pkg.devDependencies.electron, appVersion:pkg.version,
             electronZipDir:process.env.AGENTWHISKER_ELECTRON_ZIP_DIR,
+            extraResource:path.join(input, "src", "integrations"),
             ...(mac ? {appBundleId:"com.chronocatlabs.agentwhisker", extendInfo:{LSUIElement:true},
                 icon:await buildMacIcon(scratch)} : {}),
             ...(identity ? {osxSign:{identity}, osxNotarize:{keychainProfile}} : {}),
@@ -56,6 +57,10 @@ async function main() {
         const exe = mac ? path.join(destination, `${pkg.productName}.app`, "Contents", "MacOS", pkg.productName)
             : path.join(destination, pkg.productName);
         const app = mac ? path.join(destination, `${pkg.productName}.app`) : null;
+        const resources = app ? path.join(app, "Contents", "Resources") : path.join(destination, "resources");
+        for (const script of ["agent-status.cjs", "kilo-status.mjs", "kimi-status.cjs"]) {
+            await fs.access(path.join(resources, "integrations", script));
+        }
         if (app) {
             if (!identity) execFileSync("codesign", ["--force", "--deep", "--sign", "-", app]);
             execFileSync("codesign", ["--verify", "--deep", "--strict", app]);
