@@ -147,3 +147,7 @@ Agent Console can launch the companion and supply live task and usage status via
 ## Licenses
 
 Software is distributed under [MIT](LICENSE), with inherited and upstream credits in [NOTICE.md](NOTICE.md). Kitsu, other character artwork, and derived media have [separate artwork terms](ARTWORK.md).
+
+## Connect Kilo Code or Kimi Code CLI
+
+Follow the [local status exporter setup](docs/agent-bridges.md).

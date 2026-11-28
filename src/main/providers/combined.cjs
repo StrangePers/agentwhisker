@@ -20,8 +20,9 @@ function createCombinedReader(readers, budgetMs = 450, source = "codex-opencode"
         try {
             await Promise.race([Promise.all(work), new Promise(resolve => { timer = setTimeout(resolve, budgetMs); })]);
         } finally { clearTimeout(timer); }
-        const unavailable = [], sessions = [];
+        const unavailable = [], sessions = [], connections = {};
         for (const {provider, snapshot, at} of slots) {
+            if (snapshot?.connection) connections[provider] = snapshot.connection;
             if (!snapshot || snapshot.error || snapshot.offline || Date.now() - at > 30000) {
                 unavailable.push(provider);
                 continue;
@@ -52,7 +53,7 @@ function createCombinedReader(readers, budgetMs = 450, source = "codex-opencode"
             Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
         const active = visible[0] || null;
         previousActive = active?.id;
-        return {source, active, sessions:visible, unavailable, offline:unavailable.length === slots.length,
+        return {source, active, sessions:visible, unavailable, connections, offline:unavailable.length === slots.length,
             state:active?.state || "idle", petState:active?.petState || "idle", updatedAt:new Date().toISOString()};
     };
 }
