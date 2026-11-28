@@ -11,7 +11,10 @@ const opencode_1 = require("./opencode");
 const registry_1 = require("./registry");
 Object.defineProperty(exports, "normalizeProvider", { enumerable: true, get: function () { return registry_1.normalizeProvider; } });
 const t3code_1 = require("./t3code");
+const {readAgentStatus} = require("./agent-status.cjs");
 const PROVIDER_READERS = {
+    "kilo-code": options => readAgentStatus("kilo-code", options),
+    "kimi-code": options => readAgentStatus("kimi-code", options),
     codex: (options) => (0, codex_1.readCodexActivity)(options.codexHome || "", options),
     opencode: opencode_1.readOpenCodeActivity,
     "claude-code": claude_code_1.readClaudeCodeActivity,

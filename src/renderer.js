@@ -716,6 +716,11 @@ async function openConsoleTask(taskId) {
 }
 function renderActivity(activity, offline = false) {
   const active = activity.active;
+  const connections = activity.connections || {[activity.source]: activity.connection};
+  for (const indicator of agentChoices.querySelectorAll("[data-agent-connection]")) {
+    const state = connections[indicator.dataset.agentConnection];
+    indicator.textContent = state && state !== "active" ? " · " + t(state) : "";
+  }
   consoleActiveTask = ["agent-console", "roleshuttle"].includes(active?.origin) && /^[0-9a-f]{32}$/.test(active.sourceId) ? active.sourceId : activity.source === "json-status" && isConsoleTask(active) ? active.id : null;
   const isEmpty = (["multi", "codex-opencode"].includes(activity.source) && (!active || active.state === "idle" || active.state === "review")) || activity.source === "json-status" && !consoleActiveTask && activity.state === "idle";
   const live = preferenceNode("liveStatus");
@@ -1118,6 +1123,12 @@ function renderProviderOptions() {
     input.type = "checkbox";
     input.value = id;
     label.append(input, document.createTextNode(labelForSource(id)));
+    if (id === "kilo-code" || id === "kimi-code") {
+      const indicator = document.createElement("small");
+      indicator.dataset.agentConnection = id;
+      label.title = providerById.get(id)?.setupHint || "";
+      label.append(indicator);
+    }
     agentChoices.append(label);
   }
 }

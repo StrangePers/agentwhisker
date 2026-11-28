@@ -30,6 +30,7 @@
     startSession:["Start a session in your agent to see activity here.","Inicia una sesión en tu agente para ver su actividad aquí.","在智能体中启动会话即可查看活动。","गतिविधि देखने के लिए एजेंट में एक सत्र शुरू करें।"],
     unreadableSource:["Could not read this source. Check its location and try again.","No se pudo leer esta fuente. Revisa su ubicación y vuelve a intentarlo.","无法读取此来源。请检查位置并重试。","स्रोत पढ़ा नहीं जा सका। उसका स्थान जाँचें और फिर प्रयास करें।"],
     checkJson:["Check the JSON file path and status data.","Comprueba la ruta y los datos del archivo JSON.","请检查 JSON 文件路径和状态数据。","JSON फ़ाइल का पथ और स्थिति डेटा जाँचें।"],
+    awaitingAgentEvent:["Waiting for first event","Esperando el primer evento","等待首个事件","पहले इवेंट की प्रतीक्षा है"],
     connectedIdle:["Connected. No active task.","Conectado. No hay tareas activas.","已连接。没有活动任务。","जुड़ा है। कोई सक्रिय कार्य नहीं है।"],
     system: ["System language","Idioma del sistema","跟随系统","सिस्टम की भाषा"],
     language: ["Language","Idioma","语言","भाषा"],

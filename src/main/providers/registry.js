@@ -5,6 +5,10 @@ exports.listProviderMetadata = listProviderMetadata;
 exports.getProviderMetadata = getProviderMetadata;
 exports.normalizeProvider = normalizeProvider;
 exports.PROVIDER_METADATA = [
+    {id: "kilo-code", label: "Kilo Code", modes: ["bridge-file"], defaultRefreshMs: 8000,
+        setupHint: "Enable the bundled AgentWhisker Kilo plugin."},
+    {id: "kimi-code", label: "Kimi Code CLI", modes: ["bridge-file"], defaultRefreshMs: 8000,
+        setupHint: "Enable the bundled AgentWhisker Kimi hooks."},
     {
         id: "codex",
         label: "Codex",
