@@ -30,13 +30,12 @@ Codex tracking also recognizes a forked chat whose journal begins with its paren
 | Platform | Channel | Download or build |
 |---|---|---|
 | Windows x64 | Stable | [Portable ZIP from GitHub Releases](../../releases/latest) |
-| Windows x64 | Preview | [Portable ZIP for v0.1.13-preview.2](https://github.com/StrangePers/agentwhisker/releases/tag/v0.1.13-preview.2) |
 | Linux x64 with X11 | Preview | [`tar.gz` from GitHub Releases](../../releases/tag/v0.1.3-preview.1) |
 | macOS on Apple Silicon | Preview | [ZIP containing the `.app` from GitHub Releases](../../releases/tag/v0.1.3-preview.1) |
 
 ### Get started on Windows
 
-1. Download the portable **Windows x64** ZIP from the [stable release](../../releases/latest) or the [preview release](https://github.com/StrangePers/agentwhisker/releases/tag/v0.1.13-preview.2).
+1. Download the portable **Windows x64** ZIP from the [stable release](../../releases/latest).
 2. Extract the whole archive and open **AgentWhisker.exe**.
 3. On first launch, click your agent in Kitsu’s settings. Start a session to see her respond. You can also choose a source manually or keep Kitsu on your desktop. To change sources later, open **All settings → Agents**.
 

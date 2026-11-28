@@ -1495,7 +1495,7 @@ function clamp(value, min, max) {
 }
 
 function updateProviderControls() {
-  preferenceNode("connectionName").textContent = managed ? "RoleShuttle" : provider === "json-status" ? t("statusFile") : labelForSource(provider);
+  preferenceNode("connectionName").textContent = managed ? "Agent Console" : provider === "json-status" ? t("statusFile") : labelForSource(provider);
 
   statusFileRow.hidden = managed || !selection.decode(provider).includes("json-status");
 }
