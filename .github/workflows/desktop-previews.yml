@@ -10,7 +10,7 @@ on:
       - 'package*.json'
       - '.github/workflows/desktop-previews.yml'
   push:
-    branches: ['codex/desktop-platforms']
+    branches: [main]
     paths:
       - 'src/**'
       - 'scripts/build-desktop.cjs'
