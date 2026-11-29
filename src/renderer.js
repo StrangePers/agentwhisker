@@ -698,6 +698,46 @@ let showTaskLabel = true;
 let showBusyBubble = true;
 let busyTasks = false;
 let renderedTaskRows = "";
+let autoCollapseTasks = true;
+let reopenOnActivity = false;
+let collapseAfter = 0;
+let panelSource = "";
+const watchedSources = new Set();
+let activeSources = [];
+
+function updateTaskListVisibility(activity, available, offline) {
+  const sourceKey = JSON.stringify([provider, statusFile, managed]);
+  if (sourceKey !== panelSource) {
+    watchedSources.clear();
+    reopenOnActivity = false;
+    collapseAfter = 0;
+    panelSource = sourceKey;
+  }
+  activeSources = available.filter(isBadgeSession).map(row => row.origin || activity.source);
+  if (!autoCollapseTasks || activity.source === "desktop") return;
+  if (activeSources.length) {
+    collapseAfter = 0;
+    if (reopenOnActivity) setPopoverOpen(true);
+    if (popoverOpen) for (const origin of activeSources) watchedSources.add(origin);
+    return;
+  }
+  if (!popoverOpen || !watchedSources.size) return;
+  const uncertain = offline || activity.invalidState || ["unknown", "stale"].includes(activity.state) ||
+    activity.unavailable?.some(origin => watchedSources.has(origin)) ||
+    available.some(row => watchedSources.has(row.origin || activity.source) && ["stale","unknown"].includes(row.state));
+  const reading = threadPopover.querySelector("details[open]:not([hidden])") ||
+    (keyboardNavigation && document.hasFocus() && threadPopover.contains(document.activeElement));
+  if (uncertain || reading) {
+    collapseAfter = 0;
+    return;
+  }
+  // Confirm that the list is still empty in a fresh poll after the grace period.
+  if (!collapseAfter) collapseAfter = Date.now() + 4000;
+  else if (Date.now() >= collapseAfter) {
+    setPopoverOpen(false);
+    reopenOnActivity = true;
+  }
+}
 
 function updateBusyBubble() {
   threadBadge.classList.toggle("pinned", showBusyBubble && busyTasks);
@@ -777,6 +817,7 @@ function renderActivity(activity, offline = false) {
     ? (activity.state === "failed" && active?.title || t("noTasks")) : "";
   if (taskMessage.textContent !== message) taskMessage.textContent = message;
   renderTaskRows(sessions, activity.source);
+  updateTaskListVisibility(activity, available, offline);
   positionLimits();
   syncMousePassthrough();
 }
@@ -901,7 +942,7 @@ function renderTaskRows(sessions, source) {
   const signature = JSON.stringify(rows);
   if (signature === renderedTaskRows) return;
   renderedTaskRows = signature;
-  const focusedId = threadBody.contains(document.activeElement) && document.activeElement.dataset.taskId;
+  const focusedId = document.hasFocus() && threadBody.contains(document.activeElement) && document.activeElement.dataset.taskId;
   const moveRows = popoverOpen && !reduceMotion.matches;
   const rowPositions = new Map();
   const rowTop = element => element.getBoundingClientRect().top - threadContent.getBoundingClientRect().top;
@@ -1094,6 +1135,8 @@ async function boot() {
   applyIdleAnimationMode(settings.idleAnimationMode);
   savedIdleAnimationMode = idleAnimationMode;
   idleAnimationSelect.disabled = false;
+  autoCollapseTasks = settings.autoCollapseTasks !== false;
+  preferenceNode("autoCollapseTasks").checked = autoCollapseTasks;
   showBusyBubble = settings.showBusyBubble !== false;
   const loginEnabled = await window.codexPets.getLoginSetting().catch(() => null);
   if (typeof loginEnabled === "boolean") {
@@ -1231,6 +1274,7 @@ function syncAgentChoices() {
 }
 
 function refreshDelayForState() {
+  if (collapseAfter) return Math.max(100, Math.min(IDLE_REFRESH_MS, collapseAfter - Date.now()));
   if (lastActivityState === "running" || lastActivityState === "waiting") return ACTIVE_REFRESH_MS;
   return providerById.get(provider)?.defaultRefreshMs || IDLE_REFRESH_MS;
 }
@@ -1357,6 +1401,10 @@ function endPetDrag(event) {
 }
 
 function setPopoverOpen(value, moveFocus = false) {
+  reopenOnActivity = false;
+  collapseAfter = 0;
+  watchedSources.clear();
+  if (value) for (const origin of activeSources) watchedSources.add(origin);
   popoverOpen = value;
   threadBadge.setAttribute("aria-expanded", String(value));
   if (popoverOpen) setSettingsOpen(false);
@@ -2200,6 +2248,23 @@ for (const [id, save] of [
     } finally { target.disabled = false; }
   });
 }
+preferenceNode("autoCollapseTasks").addEventListener("change", async ({target}) => {
+  target.disabled = true;
+  try {
+    const saved = await window.codexPets.updateSettings({autoCollapseTasks: target.checked});
+    autoCollapseTasks = saved.autoCollapseTasks;
+    reopenOnActivity = false;
+    collapseAfter = 0;
+    watchedSources.clear();
+    if (popoverOpen) for (const origin of activeSources) watchedSources.add(origin);
+  } catch {
+    document.getElementById("consoleError").textContent = t("saveBubbleError");
+    setPopoverOpen(true);
+  } finally {
+    target.checked = autoCollapseTasks;
+    target.disabled = false;
+  }
+});
 document.getElementById("busyBubbleToggle").addEventListener("change", async event => {
   try {
     const saved = await window.codexPets.updateSettings({showBusyBubble:event.target.checked});
