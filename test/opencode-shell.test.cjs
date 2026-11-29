@@ -11,6 +11,8 @@ const {groupTasks} = require("../src/task-groups");
 test("local shells respect location, session identity, input requests and process exit", async t => {
     const temp = await fs.mkdtemp(path.join(os.tmpdir(), "aw-shell-registry-"));
     const other = path.join(temp, "other");
+    const cold = path.join(temp, "historical");
+    const polled = new Set();
     let running = true, waiting = false;
     let shellAvailable = true;
     let formAvailable = true, listed = true;
@@ -19,8 +21,13 @@ test("local shells respect location, session identity, input requests and proces
     const server = http.createServer((req,res) => {
         const url = new URL(req.url,"http://localhost");
         const directory = url.searchParams.get("location[directory]") || temp;
+        if (url.pathname === "/api/debug/location") {
+            res.writeHead(200,{"content-type":"application/json"}).end(JSON.stringify([{directory:temp},{directory:other}]));
+            return;
+        }
+        if (url.pathname !== "/api/session") polled.add(directory);
         let data = [];
-        if (url.pathname === "/api/session") data = listed ? [session, parent] : [];
+        if (url.pathname === "/api/session") data = listed ? [session, parent, {id:"old", location:{directory:cold},time:{updated:1}}] : [];
         if (url.pathname === "/api/form" && directory === other && !formAvailable) {
             res.writeHead(503).end();
             return;
@@ -51,6 +58,7 @@ test("local shells respect location, session identity, input requests and proces
     await fs.writeFile(serviceFile,JSON.stringify({url:"http://127.0.0.1:"+server.address().port,password:"test"}));
     const read = now=>readOpenCodeActivity({now,serviceFile,bridgeFile:path.join(temp,"no-bridge")});
     const active = await read();
+    assert.deepEqual(polled, new Set([temp, other]));
     assert.equal(active.sessions.length,2);
     assert.deepEqual(new Set(active.sessions.map(s=>s.id)),new Set(["shell:standalone",session.id]));
     assert(active.sessions.every(s=>s.state==="running"));

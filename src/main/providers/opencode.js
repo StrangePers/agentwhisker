@@ -90,9 +90,9 @@ async function readOpenCodeServiceSessions(options, limit) {
                 return response.ok ? await response.json() : null;
             } catch { return null; }
         };
-        const [list, forms, permissions, shells] = await Promise.all([
+        const [list, locations] = await Promise.all([
             get("/api/session?archived=false&limit=" + limit),
-            get("/api/form"), get("/api/permission/request"), get("/api/shell"),
+            get("/api/debug/location"),
         ]);
         if (!Array.isArray(list?.data)) return null;
         const observedAt = options.now?.getTime() ?? Date.now();
@@ -107,22 +107,18 @@ async function readOpenCodeServiceSessions(options, limit) {
         for (const [id, row] of previous) {
             if (!rows.has(id)) rows.set(id, {...row, requests: [], checkedRequests: undefined, outsideList: true});
         }
-        const directories = new Set([...rows.values()].map(row => row.directory).filter(Boolean));
-        if (forms?.location?.directory === permissions?.location?.directory &&
-            forms?.location?.directory === shells?.location?.directory &&
-            [forms, permissions, shells].every(entry => Array.isArray(entry?.data))) {
-            directories.delete(forms.location?.directory);
-        }
+        // A scoped request boots OpenCode services, including every configured stdio MCP.
+        // Session history is not a list of running locations.
+        const directories = new Set(asList(locations)
+            .filter(location => !location?.workspaceID && typeof location?.directory === "string")
+            .map(location => location.directory));
         const scoped = await Promise.all([...directories].map(async directory => {
             const query = "?" + new URLSearchParams({"location[directory]":directory});
             return {directory, responses: await Promise.all([
-                get("/api/form" + query), get("/api/permission/request" + query),
-                Array.isArray(shells?.data) ? get("/api/shell" + query) : null,
+                get("/api/form" + query), get("/api/permission/request" + query), get("/api/shell" + query),
             ])};
         }));
-        for (const {directory, responses: [formResult, permissionResult, shellResult]} of [
-            {responses:[forms, permissions, shells]}, ...scoped,
-        ]) {
+        for (const {directory, responses: [formResult, permissionResult, shellResult]} of scoped) {
             for (const [kind, response] of [["form", formResult], ["permission", permissionResult]]) {
                 const reported = response?.location?.directory;
                 if (!Array.isArray(response?.data) || (directory && reported && directory !== reported)) continue;

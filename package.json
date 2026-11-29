@@ -1,13 +1,14 @@
 {
   "name": "agentwhisker",
   "productName": "AgentWhisker",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "private": true,
   "description": "Animated desktop companion for coding agents in English, Spanish, Simplified Chinese, and Hindi",
   "main": "src/main.js",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
+    "smoke:win": "node scripts/smoke-win.cjs",
     "build:win": "node scripts/build-win.cjs",
     "build:desktop": "node scripts/build-desktop.cjs",
     "test": "node --test test/*.test.cjs"
