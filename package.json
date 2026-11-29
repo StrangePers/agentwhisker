@@ -8,6 +8,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
+    "smoke:win": "node scripts/smoke-win.cjs",
     "build:win": "node scripts/build-win.cjs",
     "build:desktop": "node scripts/build-desktop.cjs",
     "test": "node --test test/*.test.cjs"
