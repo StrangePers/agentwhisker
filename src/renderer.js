@@ -892,6 +892,7 @@ function renderTaskRows(sessions, source) {
     title: displayTitle(session, origin),
     detail: [session.origin ? labelForSource(origin) : "", session.projectName ||
       (origin === "opencode" ? session.directory?.split(/[\\/]/).filter(Boolean).at(-1) : ""),
+      session.reconciliationRequired ? t("reconciliationRequired") :
       session.state === "idle" ? "" : session.phase === "patch_applied" && session.state === "review"
         ? t("readyForReview") : session.openRequest && session.state === "stale"
           ? t("oldQuestion") : session.origin ? t(session.state) : taskDetail(session, source)].filter(Boolean).join(" · "),
@@ -2258,9 +2259,6 @@ document.addEventListener("pointerdown", event => {
   if (popoverOpen && !threadPopover.contains(event.target) &&
       !limitsButton.contains(event.target) && !settingsButton.contains(event.target) &&
       !limitsPopover.contains(event.target)) setPopoverOpen(false);
-});
-window.addEventListener("blur", () => {
-  if (popoverOpen && !petDragging && !contextMenuOpen) setPopoverOpen(false);
 });
 window.addEventListener("mousemove", (event) => {
   updatePetDrag(event);

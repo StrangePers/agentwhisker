@@ -45,6 +45,10 @@ async function main() {
     await badge.waitFor({ state: "visible" });
     assert.equal(await badge.textContent(), "2");
     await badge.click();
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].blur());
+    await page.waitForFunction(() => !document.hasFocus());
+    assert.equal(await panel.isVisible(), true);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].focus());
     assert.deepEqual(await rows.allTextContents(), running.map(task => task.title));
     assert.equal(await badge.isVisible(), false);
     assert.equal(await collapse.evaluate(button => button.offsetHeight), 38);

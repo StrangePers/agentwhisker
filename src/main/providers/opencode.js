@@ -50,6 +50,8 @@ const codex_1 = require("./codex");
 const shared_1 = require("./shared");
 const { connectOpenCodeService } = require("./opencode-service.cjs");
 const pendingByService = new Map();
+// Keep watching the directory across outages, but only advertise recently verified requests.
+const REQUEST_GRACE_MS = 45_000;
 async function readOpenCodeActivity(options = {}) {
     const now = options.now || new Date();
     const runner = options.runner || runOpenCodeSessionList;
@@ -93,6 +95,7 @@ async function readOpenCodeServiceSessions(options, limit) {
             get("/api/form"), get("/api/permission/request"), get("/api/shell"),
         ]);
         if (!Array.isArray(list?.data)) return null;
+        const observedAt = options.now?.getTime() ?? Date.now();
         const previous = pendingByService.get(request.origin) || new Map();
         const rows = new Map(list.data.map(session => [session.id, {
             schema: "opencode-v2", connected: true, requests: [],
@@ -151,6 +154,8 @@ async function readOpenCodeServiceSessions(options, limit) {
         for (const row of rows.values()) {
             if (!row.requests) continue;
             const cached = previous.get(row.id);
+            row.confirmedAt = {...(cached?.directory === row.directory ? cached.confirmedAt : {})};
+            for (const request of row.requests) row.confirmedAt[request.kind] = observedAt;
             const cachedRequests = cached?.directory === row.directory ? cached?.requests || [] : [];
             for (const pending of cachedRequests) {
                 if (!row.checkedRequests?.has(pending.kind) && !row.requests.some(request => sameRequest(request, pending))) {
@@ -168,7 +173,9 @@ async function readOpenCodeServiceSessions(options, limit) {
         }
         if (needed.size) pendingByService.set(request.origin, needed);
         else pendingByService.delete(request.origin);
-        return [...rows.values()].filter(row => !row.outsideList || needed.has(row.id));
+        return [...rows.values()].filter(row => !row.outsideList || needed.has(row.id)).map(row => ({
+            ...row, requests: row.requests?.filter(request => observedAt - row.confirmedAt[request.kind] <= REQUEST_GRACE_MS),
+        }));
     } catch { return null; }
 }
 
