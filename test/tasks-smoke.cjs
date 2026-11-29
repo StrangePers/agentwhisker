@@ -45,10 +45,19 @@ async function main() {
     await badge.waitFor({ state: "visible" });
     assert.equal(await badge.textContent(), "2");
     await badge.click();
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].blur());
-    await page.waitForFunction(() => !document.hasFocus());
-    assert.equal(await panel.isVisible(), true);
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].focus());
+    const focusWindow = await app.evaluate(({ BrowserWindow }) => {
+      const other = new BrowserWindow({ width: 180, height: 100, show: true });
+      other.focus();
+      return other.id;
+    });
+    try {
+      assert.equal(await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).isFocused(), focusWindow), true);
+      // Playwright emulates page focus. Exercise the renderer event as well.
+      await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+      assert.equal(await panel.isVisible(), true);
+    } finally {
+      await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).destroy(), focusWindow);
+    }
     assert.deepEqual(await rows.allTextContents(), running.map(task => task.title));
     assert.equal(await badge.isVisible(), false);
     assert.equal(await collapse.evaluate(button => button.offsetHeight), 38);
