@@ -30,7 +30,7 @@ Codex tracking also recognizes a forked chat whose journal begins with its paren
 | Platform | Channel | Download or build |
 |---|---|---|
 | Windows x64 | Stable | [Portable ZIP from GitHub Releases](../../releases/latest) |
-| Linux x64 with X11 | Preview | [`tar.gz` from GitHub Releases](../../releases/tag/v0.1.3-preview.1) |
+| Linux x64 with X11 | Stable | [`tar.gz` from GitHub Releases](../../releases/tag/v0.1.13-linux-x11) |
 | macOS on Apple Silicon | Preview | [ZIP containing the `.app` from GitHub Releases](../../releases/tag/v0.1.3-preview.1) |
 
 ### Get started on Windows
@@ -122,7 +122,7 @@ node test/desktop-smoke.cjs $appExe
 node test/tasks-smoke.cjs $appExe
 ```
 
-Build a preview from tag `v0.1.3-preview.1` on a native Linux x64 or Apple Silicon host with Node.js 22.13 or newer.
+Build on a native Linux x64 or Apple Silicon host with Node.js 22.13 or newer.
 
 ```sh
 npm ci --ignore-scripts
@@ -130,7 +130,7 @@ npm test
 npm run build:desktop
 ```
 
-- **Linux x64**. Launch `dist/AgentWhisker-linux-x64/AgentWhisker` in an X11 session with a compositor. A tray icon requires desktop tray support. Native Wayland and Linux ARM are outside this preview.
+- **Linux x64**. Launch `dist/AgentWhisker-linux-x64/AgentWhisker` in an X11 session with a compositor. A tray icon requires desktop tray support. This build targets x64 X11.
 - **macOS Apple Silicon**. Run `dist/AgentWhisker-darwin-arm64/AgentWhisker.app` on the Mac that built it. Preview archives are ad hoc signed. A public build with standard Gatekeeper approval requires Developer ID signing and notarization. Intel Macs are outside this preview.
 
 On a configured signing Mac, set `AGENTWHISKER_MAC_SIGN_IDENTITY` to the
