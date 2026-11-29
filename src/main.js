@@ -51,6 +51,7 @@ const { createOpenCodeLimits } = require("./main/providers/opencode-limits.cjs")
 const { listCharacters, importCharacter } = require("./main/character-library.cjs");
 const limitsWindows = new WeakMap();
 const preferencesWindows = new WeakMap();
+const presentPet = new WeakMap();
 const linuxPointerForwarders = new WeakMap();
 let appTray = null;
 const {loginSetting, coordinateStartup} = require("./main/windows-startup.cjs");
@@ -214,8 +215,32 @@ async function createWindow(args) {
             return true;
         }}));
     if (startWithLimits) refreshNative();
+    const query = {
+        appVersion: electron_1.app.getVersion(),
+        firstConnection: firstConnection ? "1" : "",
+        codexHome,
+        locale: labels.locale,
+        statusFile: effectiveSettings.statusFile,
+        managed: managedFile && !restoreSource ? "1" : "",
+        managedFile,
+        nativeLimits: [...nativeLimits.keys()].join(","),
+        provider: effectiveSettings.provider,
+        petSize: String(effectiveSettings.petSize),
+        state: effectiveSettings.selectedState,
+        pet: selected?.id || "",
+    };
+    const rendererFile = path.join(__dirname, "renderer.html");
+    const showPet = require("./main/pet-renderer.cjs").watchPetRenderer(win, electron_1.app, async () => {
+        const current = await (0, settings_1.readSettings)(settingsPath);
+        if (win.isDestroyed()) return;
+        await win.loadFile(rendererFile, {query:{...query, firstConnection:"", locale:labels.locale,
+            managed:managedFile && !current.customSource ? "1" : "", provider:current.provider,
+            statusFile:current.statusFile, petSize:String(current.petSize), pet:current.selectedPetId,
+            state:current.selectedState}});
+    });
+    presentPet.set(win, showPet);
     wireTray(win);
-    electron_1.app.on("second-instance", () => { win.show(); win.focus(); });
+    electron_1.app.on("second-instance", () => showPet());
     const childProcess = require("node:child_process");
     const fileSystem = require("node:fs");
     const python = process.env.AGENT_CONSOLE_PET_PYTHON;
@@ -241,9 +266,7 @@ async function createWindow(args) {
     const stopTimer = setInterval(() => {
         if (fileSystem.existsSync(showPath)) {
             fileSystem.unlinkSync(showPath);
-            win.show();
-            win.focus();
-            win.webContents.send("console:command", { action: "panel", value: true });
+            void showPet({action:"panel", value:true});
         }
         if (fileSystem.existsSync(requestPath)) {
             fileSystem.unlinkSync(requestPath);
@@ -251,22 +274,7 @@ async function createWindow(args) {
         }
     }, 400);
     electron_1.app.once("before-quit", () => clearInterval(stopTimer));
-    win.loadFile(path.join(__dirname, "renderer.html"), {
-        query: {
-            appVersion: electron_1.app.getVersion(),
-            firstConnection: firstConnection ? "1" : "",
-            codexHome,
-            locale: labels.locale,
-            statusFile: effectiveSettings.statusFile,
-            managed: managedFile && !restoreSource ? "1" : "",
-            managedFile,
-            nativeLimits: [...nativeLimits.keys()].join(","),
-            provider: effectiveSettings.provider,
-            petSize: String(effectiveSettings.petSize),
-            state: effectiveSettings.selectedState,
-            pet: selected?.id || "",
-        },
-    });
+    win.loadFile(rendererFile, {query}).catch(error => console.error("Could not load pet window", error));
 }
 function wireTray(win) {
     destroyTray();
@@ -278,7 +286,7 @@ function wireTray(win) {
         return;
     }
     appTray.setToolTip("AgentWhisker");
-    appTray.on("click", () => { win.show(); win.focus(); });
+    appTray.on("click", () => presentPet.get(win)());
     updateTrayMenu(win);
     win.once("closed", destroyTray);
     electron_1.app.once("before-quit", destroyTray);
@@ -286,8 +294,8 @@ function wireTray(win) {
 function updateTrayMenu(win) {
     if (!appTray || !win || win.isDestroyed()) return;
     appTray.setContextMenu(electron_1.Menu.buildFromTemplate([
-        { label: t("showApp"), click: () => win.show() },
-        { label: t("allSettings"), click: () => win.webContents.send("console:command", {action:"preferences"}) },
+        { label: t("showApp"), click: () => presentPet.get(win)() },
+        { label: t("allSettings"), click: () => presentPet.get(win)({action:"preferences"}) },
         ...(process.platform === "linux" ? [{ label: t("hideApp"), click: () => hideWindow(win) }] : []),
         { type: "separator" },
         { label: t("quitApp"), click: () => electron_1.app.quit() },
