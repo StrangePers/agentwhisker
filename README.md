@@ -23,7 +23,7 @@ Codex tracking also recognizes a forked chat whose journal begins with its paren
 
 **Windows settings.** Open the gear beside Kitsu to change her size, idle animation, or task bubble. Open **All settings** for agent selection, appearance, notifications, and the installed version. Kitsu keeps her position when you open settings or restart on a scaled Windows display.
 
-[Watch the pose and counter transitions](docs/media/pose-and-counter.mp4?v=0.1.14) · [Watch task groups and OpenCode requests](docs/media/task-list.mp4?v=0.1.14)
+[Watch the pose and counter transitions](docs/media/pose-and-counter.mp4?v=0.1.14-r2) · [Watch task groups and OpenCode requests](docs/media/task-list.mp4?v=0.1.14-r2)
 
 ## Downloads and compatibility
 
