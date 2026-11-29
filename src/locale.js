@@ -68,6 +68,8 @@
     continuous: ["Continuous","Continua","持续播放","लगातार"],
     eventsOnly: ["Only on events","Solo con eventos","仅在有事件时","केवल इवेंट होने पर"],
     taskLabel: ["Task label below the companion","Etiqueta de tarea bajo la compañera","在伙伴下方显示任务名称","साथी के नीचे कार्य का नाम"],
+    autoCollapseTasks: ["Collapse the list when all tasks finish","Contraer la lista al terminar todas las tareas","所有任务结束后收起列表","सभी कार्य समाप्त होने पर सूची समेटें"],
+    autoCollapseHint: ["If the list collapsed automatically, it reopens when a new task appears.","Si la lista se contrajo automáticamente, se abrirá cuando aparezca una tarea nueva.","如果列表自动收起，新任务出现时会再次展开。","अपने आप सिमटी सूची नया कार्य आने पर फिर खुलती है।"],
     taskBubble: ["Bubble for active tasks","Burbuja de tareas activas","显示活动任务气泡","सक्रिय कार्यों का बुलबुला"],
     launchAtLogin: ["Start when I sign in to Windows","Iniciar al entrar en Windows","登录 Windows 时启动","Windows में साइन इन करते समय शुरू करें"],
     notifyOnAttention: ["Notify when a task needs a reply or fails","Avisar si una tarea necesita respuesta o falla","任务需要回复或失败时通知我","कार्य को जवाब चाहिए या वह विफल हो तो सूचना दें"],
