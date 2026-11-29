@@ -49,7 +49,7 @@ test("local shells respect location, session identity, input requests and proces
     t.after(async () => { server.closeAllConnections(); await new Promise(done=>server.close(done)); await fs.rm(temp,{recursive:true,force:true}); });
     const serviceFile = path.join(temp,"service.json");
     await fs.writeFile(serviceFile,JSON.stringify({url:"http://127.0.0.1:"+server.address().port,password:"test"}));
-    const read = ()=>readOpenCodeActivity({serviceFile,bridgeFile:path.join(temp,"no-bridge")});
+    const read = now=>readOpenCodeActivity({now,serviceFile,bridgeFile:path.join(temp,"no-bridge")});
     const active = await read();
     assert.equal(active.sessions.length,2);
     assert.deepEqual(new Set(active.sessions.map(s=>s.id)),new Set(["shell:standalone",session.id]));
@@ -75,7 +75,11 @@ test("local shells respect location, session identity, input requests and proces
     assert.equal(groupTasks((await read()).sessions)[0].waiting, 1);
     formAvailable = false;
     assert.deepEqual((await read()).active.openCodeRequests, pending.active.openCodeRequests);
+    const later = new Date(Date.now() + 60_000);
+    const duringOutage = await read(later);
+    assert.deepEqual(duringOutage.active.openCodeRequests.map(request => request.kind), ["permission"]);
     formAvailable = true;
+    assert.equal((await read(later)).active.openCodeRequests.length, 2);
     waiting = running = false;
     assert.deepEqual((await read()).sessions,[]);
 });

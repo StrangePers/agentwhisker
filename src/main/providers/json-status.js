@@ -101,7 +101,8 @@ function normalizeItems(items, fallback, now, managed) {
         const accepted = managed && item?.state === "idle" && typeof item.id === "string" &&
             item.gestureId?.startsWith?.(item.id + ":") && item.gestureId.endsWith(":accepted");
         const reported = accepted ? "review" : normalizeState(item?.state);
-        const state = expireReportedState(reported, managed ? fallback.updatedAt : updatedAt, now, managed ? 45_000 : undefined);
+        const live = reported === "waiting" || reported === "running";
+        const state = expireReportedState(reported, managed && live ? fallback.updatedAt : updatedAt, now, managed ? 45_000 : undefined);
         const detail = cleanString(item?.detail) || cleanString(item?.message) || fallback.detail;
         return {
             id: cleanString(item?.id) || `json-status-${index}`,

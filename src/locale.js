@@ -85,6 +85,7 @@
     waiting: ["Waiting for a decision","Esperando una decisión","等待决定","निर्णय की प्रतीक्षा है"],
     failed: ["Error","Error","出错","त्रुटि"],
     oldQuestion: ["Unanswered earlier request","Solicitud anterior sin respuesta","先前请求尚未答复","पुराने अनुरोध का जवाब बाकी है"],
+    reconciliationRequired: ["Result needs reconciliation","Hay que conciliar el resultado","需要核对结果","परिणाम का मिलान ज़रूरी है"],
     readyForReview: ["Ready for review","Listo para revisión","等待审核","समीक्षा के लिए तैयार"],
     subtaskCount: ["{count} subtasks","{count} subtareas","{count} 个子任务","{count} उपकार्य"],
     subtasksWaiting: ["{count} need a reply","{count} esperan respuesta","{count} 个等待回复","{count} जवाब की प्रतीक्षा में"],

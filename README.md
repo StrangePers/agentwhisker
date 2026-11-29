@@ -72,6 +72,8 @@ Start your coding agent under the same user account as AgentWhisker. Hover over 
 
 OpenCode's running service exposes pending questions and permission requests. A confirmed request stays in the active count while it remains open, even after a long wait. Expand the request on its session row to read the question or permission details, then respond in OpenCode. The timestamp, when available, shows the last session activity. The transcript sources can show a question when the agent records its input request. Start a session in the agent to populate its source. T3Code remains experimental.
 
+The expanded task list stays open when you switch to another window. Use the close button in its header to collapse it.
+
 When a Codex task lists **Open project folder** in Kitsu’s task bubble, click its row to open the session’s working directory. The action requires an available local folder. Agent Console tasks can open their chat.
 
 ## Subscription limits

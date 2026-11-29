@@ -20,6 +20,14 @@ async function readRoleShuttleActivity(options) {
             const {contract = {}} = record;
             session.projectName ||= contract.project_id;
             session.phase ||= record.phase;
+            if (record.status === "needs_review" && record.phase === "model_unsettled" &&
+                record.active === false && record.owner_decision_pending !== true &&
+                session.state === "waiting") {
+                session.reconciliationRequired = true;
+                session.state = "unknown";
+                session.petState = "idle";
+                session.updatedAt = record.updated_at || session.updatedAt;
+            }
             if (record.status === "review" && record.phase === "patch_applied" && record.active === false &&
                 record.owner_decision_pending !== true && record.requires_reconciliation !== true &&
                 session.state === "waiting") {
