@@ -88,14 +88,14 @@ async function readOpenCodeServiceSessions(options, limit) {
             } catch { return null; }
         };
         const [list, forms, permissions, shells] = await Promise.all([
-            get("/api/session?archived=false&parentID=null&limit=" + limit),
+            get("/api/session?archived=false&limit=" + limit),
             get("/api/form"), get("/api/permission/request"), get("/api/shell"),
         ]);
         if (!Array.isArray(list?.data)) return null;
         const waiting = new Set([...asList(forms?.data), ...asList(permissions?.data)].map(entry => entry.sessionID));
         const rows = new Map(list.data.map(session => [session.id, {
             schema: "opencode-v2", connected: true, waiting: waiting.has(session.id),
-            id: session.id, title: session.title, directory: session.location?.directory, project_id: session.projectID,
+            id: session.id, parent_id: session.parentID, title: session.title, directory: session.location?.directory, project_id: session.projectID,
             time_updated: session.time?.updated, time_busy: session.time?.busy, time_idle: session.time?.idle,
             idle_outcome: session.outcome,
         }]));
@@ -144,8 +144,8 @@ async function runOpenCodeDbSessionList(limit, options = {}) {
         const v2 = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='session_v2'").get();
         if (v2) {
             return db.prepare(`
-                SELECT 'opencode-v2' AS schema, id, title, directory, project_id, time_updated, time_busy, time_idle, idle_outcome
-                FROM session_v2 WHERE time_archived IS NULL AND parent_id IS NULL ORDER BY time_updated DESC LIMIT ?
+                SELECT 'opencode-v2' AS schema, id, parent_id, title, directory, project_id, time_updated, time_busy, time_idle, idle_outcome
+                FROM session_v2 WHERE time_archived IS NULL ORDER BY time_updated DESC LIMIT ?
             `).all(limit);
         }
         return db.prepare(`
@@ -171,7 +171,7 @@ function normalizeV2Session(item, now) {
     const idleAt = stamp(item.time_idle);
     const recent = +now - (stamp(item.time_updated) || busyAt || idleAt);
     let state = "idle";
-    if (item.waiting) state = "waiting";
+    if (item.waiting) state = recent > 30 * 60_000 ? "stale" : "waiting";
     else if (item.shellRunning) state = "running";
     else if (Number.isFinite(busyAt) && (!Number.isFinite(idleAt) || busyAt > idleAt)) {
         state = item.connected || recent <= 90_000 ? "running" : recent <= 30 * 60_000 ? "stale" : "idle";
@@ -183,6 +183,8 @@ function normalizeV2Session(item, now) {
     }
     return {
         id: item.id,
+        parentId: item.parent_id,
+        openRequest: item.waiting === true,
         shellRunning: item.shellRunning === true,
         title: item.title || item.directory || "OpenCode session",
         detail: "OpenCode",
@@ -282,6 +284,8 @@ function mergeOpenCodeSessions(preferredSessions, fallbackSessions) {
 function mergePreferredSession(session, fallback) {
     if (!fallback)
         return session;
+    if (fallback.openRequest) return {...session, ...fallback};
+    session = {...session, parentId: fallback.parentId || session.parentId};
     if (session.state === "stale" || session.state === "unknown")
         return fallback.state === "idle" && !fallback.shellRunning ? session : fallback;
     if (fallback.shellRunning && session.state !== "waiting")
@@ -320,7 +324,8 @@ function isTerminalOpenCodeState(state) {
     return state === "review" || state === "failed";
 }
 function displayableOpenCodeSessions(sessions) {
-    return sessions.filter((session) => session.state !== "idle");
+    const parents = new Set(sessions.filter(session => session.state !== "idle").map(session => session.parentId));
+    return sessions.filter(session => session.state !== "idle" || parents.has(session.id));
 }
 function isOpenCodePlaceholderTitle(value) {
     const title = (0, shared_1.cleanString)(value)?.toLowerCase() || "";

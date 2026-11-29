@@ -30,22 +30,29 @@ function createCombinedReader(readers, budgetMs = 450, source = "codex-opencode"
             for (const session of snapshot.sessions) {
                 if (seen.has(session.id)) continue;
                 seen.add(session.id);
-                sessions.push({...session, origin:provider, sourceId:session.id, id:provider + ":" + session.id});
+                sessions.push({...session, origin:provider, sourceId:session.id, id:provider + ":" + session.id,
+                    parentId:session.parentId ? provider + ":" + session.parentId : undefined});
             }
         }
         // RoleShuttle allocates a worktree under tasks/<task_id>/worktree.
         // Only fold a worker when the bridge also reports that exact task ID.
         const parents = new Set(sessions.filter(s => ["roleshuttle", "agent-console"].includes(s.origin) && !["unknown", "stale"].includes(s.state)).map(s => s.sourceId));
+        const parentId = id => sessions.find(s => s.sourceId === id && s.origin === "roleshuttle")?.id || "agent-console:" + id;
         const visible = sessions.filter(session => {
             if (session.origin === "agent-console" && sessions.some(s => s.origin === "roleshuttle" && s.sourceId === session.sourceId && !["stale", "unknown"].includes(s.state))) return false;
             if (["roleshuttle", "agent-console"].includes(session.origin) || typeof session.directory !== "string") return true;
             if (options.roleHome && path.isAbsolute(session.directory)) {
                 const relative = path.relative(path.join(options.roleHome, "worktrees"), session.directory);
                 const localTask = relative.split(path.sep)[0];
-                if (/^[0-9a-f]{32}$/.test(localTask) && parents.has(localTask)) return false;
+                if (/^[0-9a-f]{32}$/.test(localTask) && parents.has(localTask)) {
+                    session.parentId = parentId(localTask);
+                    return true;
+                }
             }
             const match = session.directory.replaceAll("\\", "/").match(/(?:^|\/)tasks\/([0-9a-f]{32})\/worktree(?:\/|$)/i);
-            return !match || !parents.has(match[1].toLowerCase());
+            const taskId = match?.[1].toLowerCase();
+            if (parents.has(taskId)) session.parentId = parentId(taskId);
+            return true;
         });
         visible.sort((a,b) => (ranks[a.state] ?? ranks.unknown) - (ranks[b.state] ?? ranks.unknown) ||
             Number(b.id === previousActive) - Number(a.id === previousActive) ||

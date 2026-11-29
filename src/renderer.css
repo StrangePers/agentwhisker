@@ -655,8 +655,8 @@ button:focus-visible, [role=button]:focus-visible { outline: 2px solid #abcaff; 
 
 #agentChoices { margin: 4px 0; padding: 4px 8px; min-width: 0; }
 #agentChoices label { display: flex; align-items: center; gap: 6px; }
-#completedTasks { border-top: 1px solid #fff3e922; }
-#completedTasks summary {
+:is(#completedTasks, #earlierRequests) { border-top: 1px solid #fff3e922; }
+:is(#completedTasks, #earlierRequests) summary {
   display: grid;
   grid-template-columns: 7px minmax(0, 1fr);
   align-items: center;
@@ -669,8 +669,8 @@ button:focus-visible, [role=button]:focus-visible { outline: 2px solid #abcaff; 
   list-style: none;
   cursor: pointer;
 }
-#completedTasks summary::-webkit-details-marker { display: none; }
-#completedTasks summary::before {
+:is(#completedTasks, #earlierRequests) summary::-webkit-details-marker { display: none; }
+:is(#completedTasks, #earlierRequests) summary::before {
   content: "";
   justify-self: center;
   width: 5px;
@@ -679,9 +679,9 @@ button:focus-visible, [role=button]:focus-visible { outline: 2px solid #abcaff; 
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(-45deg);
 }
-#completedTasks[open] summary::before { transform: rotate(45deg); }
-#completedTasks summary:hover { background: #fff3e912; }
-#completedTasks summary:focus-visible {
+:is(#completedTasks, #earlierRequests)[open] summary::before { transform: rotate(45deg); }
+:is(#completedTasks, #earlierRequests) summary:hover { background: #fff3e912; }
+:is(#completedTasks, #earlierRequests) summary:focus-visible {
   border-radius: 8px;
   outline: 2px solid #ecad77;
   outline-offset: -4px;
@@ -706,3 +706,18 @@ button:focus-visible, [role=button]:focus-visible { outline: 2px solid #abcaff; 
 #settingsPopover .settings-content {padding:8px 0}
 #settingsPopover .pet-heading h2 {font-size:17px}
 #allSettings {width:100%;margin-top:12px}
+
+.session-child > .session-item { padding-inline-start: 28px; }
+.session-expand {
+  display: block;
+  margin: 0 12px 8px 25px;
+  padding: 3px 7px;
+  border: 1px solid #fff3e930;
+  border-radius: 6px;
+  background: transparent;
+  color: #ffd59d;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.session-expand:hover { background: #fff3e912; }

@@ -22,7 +22,7 @@ const PROVIDER_READERS = {
 };
 const {createCombinedReader} = require("./combined.cjs");
 const selection = require("../../agent-selection");
-PROVIDER_READERS.roleshuttle = options => (0, json_status_1.readJsonStatusActivity)(options.roleShuttleFile, {...options, managed:true});
+PROVIDER_READERS.roleshuttle = require("./roleshuttle.cjs").readRoleShuttleActivity;
 PROVIDER_READERS["agent-console"] = options => (0, json_status_1.readJsonStatusActivity)(options.consoleFile, {...options, managed:true});
 let combinedHome, combinedRead;
 PROVIDER_READERS["codex-opencode"] = options => {
