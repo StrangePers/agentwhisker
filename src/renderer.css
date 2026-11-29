@@ -325,6 +325,28 @@ body {
 button.session-item { cursor: pointer; }
 button.session-item:hover { background: #fff3e912; }
 
+.session-requests {
+  margin: 0 15px 8px 31px;
+  color: #e9d9cd;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.session-requests summary {
+  padding: 5px 0;
+  color: #ffd59d;
+  cursor: pointer;
+}
+
+.session-requests summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.session-requests p { margin: 4px 0; white-space: pre-wrap; }
+.session-request { border-top: 1px solid #fff3e922; padding: 6px 0; }
+
 .session-dot {
   width: 7px;
   height: 7px;

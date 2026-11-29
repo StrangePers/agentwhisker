@@ -807,8 +807,63 @@ function updateCountText(node, label, count) {
 }
 
 const expandedTaskGroups = new Set();
+const expandedOpenCodeRequests = new Set();
+
+function lastActivityLabel(timestamp) {
+  const minutes = Math.floor((Date.now() - Date.parse(timestamp)) / 60_000);
+  if (!Number.isFinite(minutes) || minutes < 0) return "";
+  const [value, unit] = minutes >= 1440 ? [Math.floor(minutes / 1440), "day"]
+    : minutes >= 60 ? [Math.floor(minutes / 60), "hour"] : [minutes, "minute"];
+  const age = new Intl.RelativeTimeFormat(locale, {numeric: "auto"}).format(-value, unit);
+  return t("sessionLastActivity", {age});
+}
+
+function appendOpenCodeRequests(item, row) {
+  const details = document.createElement("details");
+  details.className = "session-requests";
+  details.open = expandedOpenCodeRequests.has(row.groupId);
+  const summary = document.createElement("summary");
+  summary.dataset.taskId = "opencode-request:" + row.groupId;
+  summary.textContent = t("showOpenCodeRequests");
+  summary.setAttribute("aria-label", summary.textContent + " · " + row.title);
+  details.append(summary);
+  const appendText = (parent, tag, value) => {
+    if (!value) return;
+    const element = document.createElement(tag);
+    element.textContent = value;
+    parent.append(element);
+  };
+  appendText(details, "p", t("openCodeRequestSource"));
+  appendText(details, "p", row.lastActivity);
+  for (const request of row.requests) {
+    const section = document.createElement("div");
+    section.className = "session-request";
+    appendText(section, "strong", request.title ||
+      t(request.kind === "permission" ? "openCodePermission" : "openCodeForm"));
+    for (const {heading, text} of request.questions) {
+      appendText(section, "p", heading);
+      appendText(section, "p", text);
+    }
+    for (const pattern of request.patterns) appendText(section, "p", pattern);
+    details.append(section);
+  }
+  appendText(details, "p", t("respondInOpenCode"));
+  details.addEventListener("toggle", () => {
+    if (!details.isConnected) return;
+    if (details.open) expandedOpenCodeRequests.add(row.groupId);
+    else expandedOpenCodeRequests.delete(row.groupId);
+    if (popoverOpen) positionLimits();
+  });
+  item.append(details);
+  return summary;
+}
 
 function renderTaskRows(sessions, source) {
+  const requestRows = new Set(sessions.flatMap(group => [group, ...group.children])
+    .filter(session => session.openCodeRequests?.length).map(session => session.id));
+  for (const id of expandedOpenCodeRequests) {
+    if (!requestRows.has(id)) expandedOpenCodeRequests.delete(id);
+  }
   const visible = sessions.flatMap(group => expandedTaskGroups.has(group.id)
     ? [group, ...group.children.map(child => ({...child, nested: true}))] : [group]);
   const rows = visible.map(session => {
@@ -826,6 +881,9 @@ function renderTaskRows(sessions, source) {
     nested: session.nested,
     count: session.children?.length || 0,
     waiting: session.waiting,
+    requests: origin === "opencode" && session.state === "waiting" ? session.openCodeRequests : undefined,
+    lastActivity: origin === "opencode" && session.openCodeRequests?.length
+      ? lastActivityLabel(session.lastActivityAt) : "",
     expanded: expandedTaskGroups.has(session.id),
     completed: session.state === "review" && !session.nested &&
       !session.children?.some(child => child.state !== "review"),
@@ -937,6 +995,10 @@ function renderTaskRows(sessions, source) {
     body.append(detail);
     entry.append(body);
     item.append(entry);
+    if (row.requests?.length) {
+      const summary = appendOpenCodeRequests(item, row);
+      if (summary.dataset.taskId === focusedId) focusTarget = summary;
+    }
     if (row.count) {
       const toggle = document.createElement("button");
       toggle.type = "button";

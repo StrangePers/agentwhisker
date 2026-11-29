@@ -49,6 +49,7 @@ const path = __importStar(require("node:path"));
 const codex_1 = require("./codex");
 const shared_1 = require("./shared");
 const { connectOpenCodeService } = require("./opencode-service.cjs");
+const pendingByService = new Map();
 async function readOpenCodeActivity(options = {}) {
     const now = options.now || new Date();
     const runner = options.runner || runOpenCodeSessionList;
@@ -67,7 +68,7 @@ async function readOpenCodeActivity(options = {}) {
 async function runOpenCodeSessionList(options = {}) {
     const limit = Math.max(1, Math.min(50, Number(options.maxCount) || 8));
     if (!options.databasePath || options.serviceFile) {
-        const serverSessions = await readOpenCodeServiceSessions(options, limit);
+        const serverSessions = await readOpenCodeServiceSessions(options, options.maxCount ? limit : 50);
         if (serverSessions) return serverSessions;
     }
     try {
@@ -92,42 +93,102 @@ async function readOpenCodeServiceSessions(options, limit) {
             get("/api/form"), get("/api/permission/request"), get("/api/shell"),
         ]);
         if (!Array.isArray(list?.data)) return null;
-        const waiting = new Set([...asList(forms?.data), ...asList(permissions?.data)].map(entry => entry.sessionID));
+        const previous = pendingByService.get(request.origin) || new Map();
         const rows = new Map(list.data.map(session => [session.id, {
-            schema: "opencode-v2", connected: true, waiting: waiting.has(session.id),
+            schema: "opencode-v2", connected: true, requests: [],
             id: session.id, parent_id: session.parentID, title: session.title, directory: session.location?.directory, project_id: session.projectID,
-            time_updated: session.time?.updated, time_busy: session.time?.busy, time_idle: session.time?.idle,
+            time_updated: session.time?.updated, sessionUpdated: session.time?.updated ?? null,
+            time_busy: session.time?.busy, time_idle: session.time?.idle,
             idle_outcome: session.outcome,
         }]));
-        // The shell registry is scoped to a location. An older service may not expose it.
-        if (Array.isArray(shells?.data)) {
-            const directories = new Set(list.data.map(s => s.location?.directory).filter(Boolean));
-            directories.delete(shells.location?.directory);
-            const otherLocations = await Promise.all([...directories].map(async directory => {
-                const query = "?" + new URLSearchParams({"location[directory]":directory});
-                const [commands, forms, permissions] = await Promise.all([
-                    get("/api/shell" + query), get("/api/form" + query), get("/api/permission/request" + query),
-                ]);
-                for (const pending of [...asList(forms?.data), ...asList(permissions?.data)]) {
-                    const session = rows.get(pending.sessionID);
-                    if (session) session.waiting = true;
+        for (const [id, row] of previous) {
+            if (!rows.has(id)) rows.set(id, {...row, requests: [], checkedRequests: undefined, outsideList: true});
+        }
+        const directories = new Set([...rows.values()].map(row => row.directory).filter(Boolean));
+        if (forms?.location?.directory === permissions?.location?.directory &&
+            forms?.location?.directory === shells?.location?.directory &&
+            [forms, permissions, shells].every(entry => Array.isArray(entry?.data))) {
+            directories.delete(forms.location?.directory);
+        }
+        const scoped = await Promise.all([...directories].map(async directory => {
+            const query = "?" + new URLSearchParams({"location[directory]":directory});
+            return {directory, responses: await Promise.all([
+                get("/api/form" + query), get("/api/permission/request" + query),
+                Array.isArray(shells?.data) ? get("/api/shell" + query) : null,
+            ])};
+        }));
+        for (const {directory, responses: [formResult, permissionResult, shellResult]} of [
+            {responses:[forms, permissions, shells]}, ...scoped,
+        ]) {
+            for (const [kind, response] of [["form", formResult], ["permission", permissionResult]]) {
+                const reported = response?.location?.directory;
+                if (!Array.isArray(response?.data) || (directory && reported && directory !== reported)) continue;
+                const scope = reported || directory;
+                for (const row of rows.values()) {
+                    if ((scope && row.directory === scope) || (!scope && !row.directory)) {
+                        (row.checkedRequests ||= new Set()).add(kind);
+                    }
                 }
-                return commands;
-            }));
-            for (const location of [shells, ...otherLocations]) {
-                for (const shell of asList(location?.data)) {
-                    if (shell.status !== "running" || !shell.id) continue;
-                    const id = shell.metadata?.sessionID || "shell:" + shell.id;
-                    const row = rows.get(id) || {schema:"opencode-v2", connected:true, id,
-                        title:"OpenCode shell", directory:shell.cwd, time_updated:shell.time?.started};
-                    row.time_updated = Math.max(row.time_updated || 0, shell.time?.started || 0);
-                    row.shellRunning = true;
-                    rows.set(id, row);
+                for (const pending of response.data) {
+                    const row = rows.get(pending?.sessionID);
+                    if (!row?.requests || (scope && row.directory && row.directory !== scope)) continue;
+                    const details = describeOpenCodeRequest(kind, pending);
+                    if (!row.requests.some(existing => sameRequest(existing, details))) {
+                        row.requests.push(details);
+                    }
                 }
             }
+            for (const shell of asList(shellResult?.data)) {
+                if (shell.status !== "running" || !shell.id) continue;
+                const id = shell.metadata?.sessionID || "shell:" + shell.id;
+                const row = rows.get(id) || {schema:"opencode-v2", connected:true, id,
+                    title:"OpenCode shell", directory:shell.cwd, time_updated:shell.time?.started};
+                row.time_updated = Math.max(row.time_updated || 0, shell.time?.started || 0);
+                row.shellRunning = true;
+                rows.set(id, row);
+            }
         }
-        return [...rows.values()];
+        for (const row of rows.values()) {
+            if (!row.requests) continue;
+            const cached = previous.get(row.id);
+            const cachedRequests = cached?.directory === row.directory ? cached?.requests || [] : [];
+            for (const pending of cachedRequests) {
+                if (!row.checkedRequests?.has(pending.kind) && !row.requests.some(request => sameRequest(request, pending))) {
+                    row.requests.push(pending);
+                }
+            }
+            row.requests.sort((left, right) => left.kind.localeCompare(right.kind));
+        }
+        const needed = new Map();
+        for (const row of rows.values()) {
+            if (!row.requests?.length) continue;
+            for (let ancestor = row; ancestor && !needed.has(ancestor.id); ancestor = rows.get(ancestor.parent_id)) {
+                needed.set(ancestor.id, ancestor);
+            }
+        }
+        if (needed.size) pendingByService.set(request.origin, needed);
+        else pendingByService.delete(request.origin);
+        return [...rows.values()].filter(row => !row.outsideList || needed.has(row.id));
     } catch { return null; }
+}
+
+function sameRequest(left, right) {
+    return left.kind === right.kind && (right.id ? left.id === right.id : JSON.stringify(left) === JSON.stringify(right));
+}
+
+function describeOpenCodeRequest(kind, request) {
+    const string = value => typeof value === "string" ? value : "";
+    const form = request.form || request;
+    return {
+        id: string(request.id),
+        kind,
+        title: kind === "form" ? string(form.title || request.title) : string(request.permission || request.title),
+        questions: (Array.isArray(form.fields) ? form.fields : asList(form.questions)).map(question => ({
+            heading: string(question?.header || question?.title),
+            text: string(question?.description || question?.question || question?.text || question),
+        })).filter(question => question.heading || question.text),
+        patterns: asList(request.patterns).filter(pattern => typeof pattern === "string"),
+    };
 }
 
 function asList(value) {
@@ -171,7 +232,8 @@ function normalizeV2Session(item, now) {
     const idleAt = stamp(item.time_idle);
     const recent = +now - (stamp(item.time_updated) || busyAt || idleAt);
     let state = "idle";
-    if (item.waiting) state = recent > 30 * 60_000 ? "stale" : "waiting";
+    const openRequest = item.requests?.length > 0;
+    if (openRequest) state = "waiting";
     else if (item.shellRunning) state = "running";
     else if (Number.isFinite(busyAt) && (!Number.isFinite(idleAt) || busyAt > idleAt)) {
         state = item.connected || recent <= 90_000 ? "running" : recent <= 30 * 60_000 ? "stale" : "idle";
@@ -184,7 +246,10 @@ function normalizeV2Session(item, now) {
     return {
         id: item.id,
         parentId: item.parent_id,
-        openRequest: item.waiting === true,
+        openRequest,
+        openCodeRequests: item.requests,
+        requestsChecked: item.checkedRequests?.size === 2,
+        lastActivityAt: item.sessionUpdated ? (0, shared_1.timestampString)(stamp(item.sessionUpdated)) : undefined,
         shellRunning: item.shellRunning === true,
         title: item.title || item.directory || "OpenCode session",
         detail: "OpenCode",
@@ -255,6 +320,7 @@ function normalizeOpenCodeBridgeSession(item, index, now) {
         directory: (0, shared_1.cleanString)(item.cwd) || (0, shared_1.cleanString)(item.directory),
         projectId: (0, shared_1.cleanString)(item.projectId) || (0, shared_1.cleanString)(item.project_id),
         source: "opencode-plugin",
+        bridgeWaiting: (0, shared_1.normalizeState)(item.state) === "waiting",
     };
 }
 function normalizeBridgeState(value, updatedAt, now) {
@@ -277,14 +343,19 @@ function mergeOpenCodeSessions(preferredSessions, fallbackSessions) {
         seen.add(session.id);
         merged.push(session);
     }
-    return merged
-        .sort((left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime())
-        .slice(0, 8);
+    merged.sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
+    const byId = new Map(merged.map(session => [session.id, session]));
+    const required = new Set();
+    for (const session of merged.filter(session => session.openRequest)) {
+        for (let row = session; row && !required.has(row.id); row = byId.get(row.parentId)) required.add(row.id);
+    }
+    return merged.filter((session, index) => index < 8 || required.has(session.id));
 }
 function mergePreferredSession(session, fallback) {
     if (!fallback)
         return session;
     if (fallback.openRequest) return {...session, ...fallback};
+    if (fallback.requestsChecked && session.bridgeWaiting) return fallback;
     session = {...session, parentId: fallback.parentId || session.parentId};
     if (session.state === "stale" || session.state === "unknown")
         return fallback.state === "idle" && !fallback.shellRunning ? session : fallback;
@@ -324,8 +395,12 @@ function isTerminalOpenCodeState(state) {
     return state === "review" || state === "failed";
 }
 function displayableOpenCodeSessions(sessions) {
-    const parents = new Set(sessions.filter(session => session.state !== "idle").map(session => session.parentId));
-    return sessions.filter(session => session.state !== "idle" || parents.has(session.id));
+    const byId = new Map(sessions.map(session => [session.id, session]));
+    const visible = new Set();
+    for (const session of sessions.filter(session => session.state !== "idle")) {
+        for (let row = session; row && !visible.has(row.id); row = byId.get(row.parentId)) visible.add(row.id);
+    }
+    return sessions.filter(session => visible.has(session.id));
 }
 function isOpenCodePlaceholderTitle(value) {
     const title = (0, shared_1.cleanString)(value)?.toLowerCase() || "";

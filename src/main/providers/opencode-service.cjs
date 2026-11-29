@@ -47,11 +47,13 @@ async function connectOpenCodeService(file = path.join(process.env.XDG_STATE_HOM
         throw new Error("Invalid local OpenCode service");
     }
     const headers = {Authorization:"Basic " + Buffer.from("opencode:" + service.password).toString("base64")};
-    return async (endpoint, timeout = 1500) => {
+    const request = async (endpoint, timeout = 1500) => {
         const target = new URL(endpoint, url);
         if (target.origin !== url.origin) throw new Error("Invalid OpenCode route");
         return requestJson(target, headers, timeout);
     };
+    request.origin = url.origin;
+    return request;
 }
 
 module.exports = {connectOpenCodeService};
