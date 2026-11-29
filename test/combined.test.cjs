@@ -42,7 +42,11 @@ test("an exact RoleShuttle task worktree groups workers while an independent ses
         codex: () => ({sessions:[...worker.sessions, independent]}),
         opencode: () => worker,
     });
-    assert.deepEqual((await read({})).sessions.map(s => s.id).sort(), ["codex:independent", "roleshuttle:" + task]);
+    const rows = (await read({})).sessions;
+    assert.equal(rows.length, 4);
+    assert.equal(rows.find(s => s.id === "codex:independent").parentId, undefined);
+    assert.deepEqual(rows.filter(s => s.parentId === "roleshuttle:" + task).map(s => s.id).sort(),
+        ["codex:worker", "opencode:worker"]);
     parent.sessions = [];
     assert.equal((await read({})).sessions.length, 3);
 });
@@ -69,6 +73,9 @@ test("Hybrid profile worktrees share one parent across bridges and preserve unre
         codex: () => ({sessions:[worker, independent]}),
         opencode: () => ({sessions:[worker]}),
     });
-    assert.deepEqual((await read({roleHome})).sessions.map(s=>s.id).sort(),
-        ["codex:independent", "roleshuttle:" + task, "roleshuttle:" + stage]);
+    const rows = (await read({roleHome})).sessions;
+    assert.equal(rows.length, 5);
+    assert.equal(rows.find(s => s.id === "codex:independent").parentId, undefined);
+    assert.deepEqual(rows.filter(s => s.parentId === "roleshuttle:" + task).map(s => s.id).sort(),
+        ["codex:child", "opencode:child"]);
 });

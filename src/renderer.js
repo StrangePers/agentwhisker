@@ -755,12 +755,13 @@ function renderActivity(activity, offline = false) {
     currentTask.textContent = live.textContent;
   }
   const isDesktop = activity.source === "desktop";
-  const sessions = offline || isDesktop ? [] : (activity.sessions || [])
-    .filter(session => session.state !== "idle" && (!managed || isConsoleTask(session) || session.taskSource === "roleshuttle"))
+  const available = offline || isDesktop ? [] : (activity.sessions || [])
+    .filter(session => !managed || isConsoleTask(session) || session.taskSource === "roleshuttle")
     .sort((left, right) => Number(right.state === "waiting") - Number(left.state === "waiting") ||
       Number(isBadgeSession(right)) - Number(isBadgeSession(left)));
-  const badgeCount = sessions.filter(isBadgeSession).length;
-  busyTasks = sessions.some(session => session.state === "running" || session.state === "waiting");
+  const sessions = groupTasks(available);
+  const badgeCount = sessions.filter(row => isBadgeSession(row) || row.children.some(isBadgeSession)).length;
+  busyTasks = available.some(session => session.state === "running" || session.state === "waiting");
   updateBusyBubble();
   lastActivityState = activity.state || "idle";
   appElement.classList.toggle("desktop-mode", isDesktop);
@@ -772,7 +773,7 @@ function renderActivity(activity, offline = false) {
   threadBadge.setAttribute("aria-label", t("showNumberedTasks", { count: countLabel }));
   updateCountText(taskCount, badgeCount ? countLabel : t("tasks"), badgeCount);
   taskScope.textContent = badgeCount && sessions.every(session => session.state === "running") ? t("inProgress") : "";
-  const message = offline ? linkDown : sessions.every(s => s.state === "review")
+  const message = offline ? linkDown : !sessions.length
     ? (activity.state === "failed" && active?.title || t("noTasks")) : "";
   if (taskMessage.textContent !== message) taskMessage.textContent = message;
   renderTaskRows(sessions, activity.source);
@@ -805,8 +806,67 @@ function updateCountText(node, label, count) {
   exit.onfinish = exit.oncancel = () => outgoing.remove();
 }
 
+const expandedTaskGroups = new Set();
+const expandedOpenCodeRequests = new Set();
+
+function lastActivityLabel(timestamp) {
+  const minutes = Math.floor((Date.now() - Date.parse(timestamp)) / 60_000);
+  if (!Number.isFinite(minutes) || minutes < 0) return "";
+  const [value, unit] = minutes >= 1440 ? [Math.floor(minutes / 1440), "day"]
+    : minutes >= 60 ? [Math.floor(minutes / 60), "hour"] : [minutes, "minute"];
+  const age = new Intl.RelativeTimeFormat(locale, {numeric: "auto"}).format(-value, unit);
+  return t("sessionLastActivity", {age});
+}
+
+function appendOpenCodeRequests(item, row) {
+  const details = document.createElement("details");
+  details.className = "session-requests";
+  details.open = expandedOpenCodeRequests.has(row.groupId);
+  const summary = document.createElement("summary");
+  summary.dataset.taskId = "opencode-request:" + row.groupId;
+  summary.textContent = t("showOpenCodeRequests");
+  summary.setAttribute("aria-label", summary.textContent + " · " + row.title);
+  details.append(summary);
+  const appendText = (parent, tag, value) => {
+    if (!value) return;
+    const element = document.createElement(tag);
+    element.textContent = value;
+    parent.append(element);
+  };
+  appendText(details, "p", t("openCodeRequestSource"));
+  appendText(details, "p", row.lastActivity);
+  for (const request of row.requests) {
+    const section = document.createElement("div");
+    section.className = "session-request";
+    appendText(section, "strong", request.title ||
+      t(request.kind === "permission" ? "openCodePermission" : "openCodeForm"));
+    for (const {heading, text} of request.questions) {
+      appendText(section, "p", heading);
+      appendText(section, "p", text);
+    }
+    for (const pattern of request.patterns) appendText(section, "p", pattern);
+    details.append(section);
+  }
+  appendText(details, "p", t("respondInOpenCode"));
+  details.addEventListener("toggle", () => {
+    if (!details.isConnected) return;
+    if (details.open) expandedOpenCodeRequests.add(row.groupId);
+    else expandedOpenCodeRequests.delete(row.groupId);
+    if (popoverOpen) positionLimits();
+  });
+  item.append(details);
+  return summary;
+}
+
 function renderTaskRows(sessions, source) {
-  const rows = sessions.map(session => {
+  const requestRows = new Set(sessions.flatMap(group => [group, ...group.children])
+    .filter(session => session.openCodeRequests?.length).map(session => session.id));
+  for (const id of expandedOpenCodeRequests) {
+    if (!requestRows.has(id)) expandedOpenCodeRequests.delete(id);
+  }
+  const visible = sessions.flatMap(group => expandedTaskGroups.has(group.id)
+    ? [group, ...group.children.map(child => ({...child, nested: true}))] : [group]);
+  const rows = visible.map(session => {
     const origin = session.origin || source;
     const folder = origin === "codex" && session.canOpenFolder;
     const stage = session.taskSource === "roleshuttle" &&
@@ -817,9 +877,24 @@ function renderTaskRows(sessions, source) {
     id: folder || stage ? session.sourceId || session.id : ["agent-console", "roleshuttle"].includes(origin) && /^[0-9a-f]{32}$/.test(session.sourceId) ? session.sourceId : source === "json-status" && isConsoleTask(session) ? session.id : "",
     folder,
     stage,
+    groupId: session.id,
+    nested: session.nested,
+    count: session.children?.length || 0,
+    waiting: session.waiting,
+    requests: origin === "opencode" && session.state === "waiting" ? session.openCodeRequests : undefined,
+    lastActivity: origin === "opencode" && session.openCodeRequests?.length
+      ? lastActivityLabel(session.lastActivityAt) : "",
+    expanded: expandedTaskGroups.has(session.id),
+    completed: session.state === "review" && !session.nested &&
+      !session.children?.some(child => child.state !== "review"),
+    earlier: session.openRequest && session.state === "stale" && !session.nested && !session.children?.length,
     state: session.state,
     title: displayTitle(session, origin),
-    detail: session.origin ? labelForSource(origin) + " · " + t(session.state) : taskDetail(session, source),
+    detail: [session.origin ? labelForSource(origin) : "", session.projectName ||
+      (origin === "opencode" ? session.directory?.split(/[\\/]/).filter(Boolean).at(-1) : ""),
+      session.state === "idle" ? "" : session.phase === "patch_applied" && session.state === "review"
+        ? t("readyForReview") : session.openRequest && session.state === "stale"
+          ? t("oldQuestion") : session.origin ? t(session.state) : taskDetail(session, source)].filter(Boolean).join(" · "),
     };
   });
   const signature = JSON.stringify(rows);
@@ -861,11 +936,15 @@ function renderTaskRows(sessions, source) {
   sessionList.replaceChildren();
   const completedList = document.getElementById("completedList");
   completedList.replaceChildren();
-  document.getElementById("completedTasks").hidden = !rows.some(row => row.state === "review");
+  const earlierList = document.getElementById("earlierRequestsList");
+  earlierList.replaceChildren();
+  document.getElementById("earlierRequests").hidden = !rows.some(row => row.earlier);
+  document.getElementById("completedTasks").hidden = !rows.some(row => row.completed);
   let focusTarget = collapseTasks;
   for (const row of rows) {
     const item = document.createElement("li");
     item.dataset.key = row.key;
+    item.classList.toggle("session-child", Boolean(row.nested));
     const entry = document.createElement(row.id ? "button" : "div");
     entry.className = "session-item";
     if (row.id) {
@@ -916,7 +995,28 @@ function renderTaskRows(sessions, source) {
     body.append(detail);
     entry.append(body);
     item.append(entry);
-    (row.state === "review" ? completedList : sessionList).append(item);
+    if (row.requests?.length) {
+      const summary = appendOpenCodeRequests(item, row);
+      if (summary.dataset.taskId === focusedId) focusTarget = summary;
+    }
+    if (row.count) {
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "session-expand";
+      toggle.dataset.taskId = "group:" + row.groupId;
+      toggle.setAttribute("aria-expanded", String(row.expanded));
+      toggle.textContent = [row.expanded ? "▾" : "▸", t("subtaskCount", {count: row.count}),
+        row.waiting ? t("subtasksWaiting", {count: row.waiting}) : ""].filter(Boolean).join(" · ");
+      toggle.addEventListener("click", () => {
+        if (row.expanded) expandedTaskGroups.delete(row.groupId);
+        else expandedTaskGroups.add(row.groupId);
+        renderTaskRows(sessions, source);
+        positionLimits();
+      });
+      if (toggle.dataset.taskId === focusedId) focusTarget = toggle;
+      item.append(toggle);
+    }
+    (row.earlier ? earlierList : row.completed ? completedList : sessionList).append(item);
   }
   threadContent.scrollTop = scroll;
   if (moveRows) {
@@ -934,7 +1034,9 @@ function renderTaskRows(sessions, source) {
 
 threadContent.addEventListener("scroll", () => threadPopover.querySelector(".departing-tasks")?.remove());
 
-document.getElementById("completedTasks").addEventListener("toggle", () => { if (popoverOpen) positionLimits(); });
+for (const id of ["completedTasks", "earlierRequests"]) {
+  document.getElementById(id).addEventListener("toggle", () => { if (popoverOpen) positionLimits(); });
+}
 
 function isConsoleTask(session) {
   return /^[0-9a-f]{32}$/.test(session?.id || "");

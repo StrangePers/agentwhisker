@@ -49,6 +49,7 @@
             <p id="consoleError" role="alert"></p>
             <p id="taskMessage" role="status" data-t="loadingTasks"></p>
             <ul id="sessionList" class="session-list" data-t-label="activeTasks"></ul>
+            <details id="earlierRequests" hidden><summary data-t="earlierRequests"></summary><ul class="session-list" id="earlierRequestsList"></ul></details>
             <details id="completedTasks" hidden><summary data-t="recentlyCompleted"></summary><ul class="session-list" id="completedList"></ul></details>
           </div>
         </div>
@@ -127,6 +128,7 @@
     <script src="./sprite-geometry.js"></script>
     <script src="./agent-selection.js"></script>
     <script src="./preferences.js"></script>
+    <script src="./task-groups.js"></script>
     <script src="./renderer.js"></script>
   </body>
 </html>

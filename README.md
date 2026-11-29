@@ -13,7 +13,7 @@ Kitsu rests when your agent is idle, types while it works, waits when a decision
 
 Connect **Codex, Claude Code, OpenCode, or Qwen Code** directly from the gear menu. [Connect your agent](#connect-codex-claude-code-opencode-or-qwen-code).
 
-On Windows, open **Source → Track agents** and check each agent you want Kitsu to follow. If you previously selected **Codex + OpenCode**, both stay selected. The bubble counts active tasks across your sources. Expand **Recently completed** to see finished work.
+On Windows, open **Source → Track agents** and check each agent you want Kitsu to follow. If you previously selected **Codex + OpenCode**, both stay selected. The bubble counts active tasks across your sources. A parent with confirmed subtasks occupies one row. Expand it to see the subtasks, with those waiting for a reply first. The parent row shows how many subtasks need a reply. Separate sessions show their source and, when available, their project. Expand **Recent results** to see finished work and patches ready for review.
 
 Codex tracking also recognizes a forked chat whose journal begins with its parent’s metadata. When RoleShuttle-Hybrid reports a task ID, Kitsu can group workers in that task’s worktree under one entry. A separate Codex chat still adds one to the count.
 
@@ -70,9 +70,9 @@ Start your coding agent under the same user account as AgentWhisker. Hover over 
 | OpenCode | The local OpenCode service when it is running, or the local session database in read-only mode |
 | Qwen Code | Compatible local project session records from `QWEN_RUNTIME_DIR`, `QWEN_HOME`, or `~/.qwen` |
 
-OpenCode's running service exposes pending questions and permission requests. The transcript sources can show a question when the agent records its input request. Start a session in the agent to populate its source. T3Code remains experimental.
+OpenCode's running service exposes pending questions and permission requests. A confirmed request stays in the active count while it remains open, even after a long wait. Expand the request on its session row to read the question or permission details, then respond in OpenCode. The timestamp, when available, shows the last session activity. The transcript sources can show a question when the agent records its input request. Start a session in the agent to populate its source. T3Code remains experimental.
 
-When a Codex task lists **Open project folder** in Kitsu’s task bubble, click its row to open the session’s working directory. The action requires an available local folder. Agent Console tasks can open their chat. The other standalone sources show task status only.
+When a Codex task lists **Open project folder** in Kitsu’s task bubble, click its row to open the session’s working directory. The action requires an available local folder. Agent Console tasks can open their chat.
 
 ## Subscription limits
 

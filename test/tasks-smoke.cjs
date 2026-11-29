@@ -392,9 +392,21 @@ async function main() {
       await page.evaluate(() => setSettingsOpen(false));
       await page.waitForFunction(() => !limitsLayout.settingsOpen);
     }
+    await publish([{...running[0], title: "Parent task"}, {...waiting, parentId: running[0].id}]);
+    await page.waitForFunction(() => document.getElementById("badgeNumber").textContent === "1");
+    if (await badge.getAttribute("aria-expanded") !== "true") await badge.click();
+    const toggle = panel.locator(".session-expand");
+    assert.match(await toggle.textContent(), /1 need a reply/);
+    assert.equal(await rows.filter({hasText: waiting.title}).count(), 0);
+    await toggle.click();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+    assert.deepEqual(await rows.allTextContents(), ["Parent task", waiting.title]);
+    await toggle.press("Space");
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(await rows.filter({hasText: waiting.title}).count(), 0);
     console.log("Task bubble: equal rows, 160/360 standing and sitting, trail, scrolling, offline, controls at 120/160/248/360, limits toggle and drag");
   } finally {
-    await app.close();
+    try { await app.close(); } finally { await fs.rm(temp, {recursive:true, force:true}); }
   }
 }
 
